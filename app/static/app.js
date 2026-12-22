@@ -12,6 +12,9 @@ async function api(u, o) { let r; try { r = await fetch(u, o); } catch { throw E
 const fuera = (n, k, ...h) => e('a', { className: k ?? '', href: /^https?:\/\//.test(n.url) ? n.url : null, target: '_blank', rel: 'noopener noreferrer' }, h.length ? h : n.titulo);
 const cuando = f => { const d = new Date(f); return isNaN(d) ? '' : d.toLocaleString('es', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); };
 const lista = x => x.length ? x.join(', ') : 'Ninguno';
+// El análisis cita las notas por id (es131): se muestran como «ES 3» y abren la nota.
+const clave = n => `${n.idioma.toUpperCase()} ${S.d.notas.filter(x => x.idioma === n.idioma).indexOf(n) + 1}`;
+const T = t => t.split(/\b((?:en|es)\d+)\b/i).map((x, i) => { const n = i % 2 && S.d.notas.find(y => y.id === x.toLowerCase()); return n ? e('button', { type: 'button', className: 'ref t-' + n.idioma, title: n.titulo, 'aria-label': `Nota ${clave(n)}: ${n.titulo}`, on: { click: () => abrir(n) } }, clave(n)) : x; });
 const titulo = t => { document.title = t + ': Dos narrativas'; };
 const pon = (...h) => M.replaceChildren(c('div', 'vista', ...h));
 
@@ -33,10 +36,10 @@ function titularesDe(i) {
 }
 function hoy() {
   titulo('Hoy'); const d = S.d, C = d?.comparacion;
-  pon(d ? c('div', 'pila', c('p', 'm', `${d.tema}, ${d.notas.length} notas de ${d.recolectadas} leídas`), e('h1', null, C.titular),
+  pon(d ? c('div', 'pila', c('p', 'm', `${d.tema}, ${d.notas.length} notas de ${d.recolectadas} leídas`), e('h1', { className: C.titular.length > 110 ? 'largo' : '' }, C.titular),
       c('div', 'fila', e('a', { className: 'btn p', href: '#lectura' }, 'Leer a fondo'), e('a', { className: 'btn', href: '#comparar' }, 'Ver la comparación')))
     : c('div', 'pila', e('h1', null, 'El mismo hecho, contado dos veces'), c('p', 'lede', 'Compara cómo narran un tema los medios en inglés y en español. Elige un tema y Claude lee las notas de los dos lados.'), e('p', null, e('a', { className: 'btn p', href: '#analizar' }, 'Hacer el primer análisis'))),
-    d && c('div', 'dos', c('section', 'col en', e('h2', null, 'En inglés'), c('p', 'texto', C.narrativa_ingles)), c('section', 'col es', e('h2', null, 'En español'), c('p', 'texto', C.narrativa_espanol))),
+    d && c('div', 'dos', c('section', 'col en', e('h2', null, 'En inglés'), c('p', 'texto', T(C.narrativa_ingles))), c('section', 'col es', e('h2', null, 'En español'), c('p', 'texto', T(C.narrativa_espanol)))),
     c('section', 'pila', e('h2', null, 'Titulares de ahora'), c('div', 'dos', ['en', 'es'].map(i => c('div', 'col ' + i, e('h3', null, LANG[i]), titularesDe(i))))),
     c('p', 'fila s movil', e('a', { href: '/feed.xml' }, 'RSS'), e('a', { href: '/privacidad' }, 'Privacidad')));
 }
@@ -45,20 +48,20 @@ function barras(nombre, campo) {
   vs.sort((a, b) => q('en', b) + q('es', b) - q('en', a) - q('es', a));
   const b = x => { const i = e('i'); requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = x / max * 85 + '%'; })); return i; };
   return c('section', 'pila', e('h2', null, nombre), c('div', 'barras', e('div', { className: 'barra' }, e('div', null, e('b', { className: 't-en' }, 'Inglés')), e('span'), e('div', null, e('b', { className: 't-es' }, 'Español'))),
-    vs.map(v => c('div', 'barra', e('div', null, q('en', v), b(q('en', v))), e('span', null, v), e('div', null, b(q('es', v)), q('es', v))))), c('p', 'm s', 'Número de notas.'));
+    vs.map(v => c('div', 'barra', e('div', null, q('en', v), b(q('en', v))), e('span', null, v), e('div', null, b(q('es', v)), q('es', v))))), c('p', 'm s', `Número de notas, de ${N.filter(n => n.idioma === 'en').length} en inglés y ${N.filter(n => n.idioma === 'es').length} en español.`));
 }
 function comparar() {
   titulo('Comparar'); const d = S.d; if (!d) return vacio('La comparación aparece cuando Claude termina de leer las notas de un tema.');
   const C = d.comparacion, por = Object.fromEntries(d.notas.map(n => [n.id, n])), hoja = c('div', 'pila'), nav = e('nav', { 'aria-label': 'Dimensiones' });
   const ver = i => { S.dim = i; const x = C.dimensiones[i]; [...nav.children].forEach((b, k) => b.setAttribute('aria-pressed', k === i));
-    hoja.replaceChildren(e('h3', null, x.dimension), c('div', 'dos', c('div', 'col en', e('b', { className: 't-en' }, 'Inglés'), c('p', 'texto', x.ingles)), c('div', 'col es', e('b', { className: 't-es' }, 'Español'), c('p', 'texto', x.espanol))), e('p', null, x.lectura),
-      x.notas.length ? c('div', 'pila', c('p', 'm s', 'Notas que lo sustentan'), c('ul', 'lista', x.notas.map(k => e('li', null, e('button', { className: 'tit', type: 'button', on: { click: () => abrir(por[k]) } }, e('span', { lang: por[k].idioma }, por[k].titulo), c('span', 'm s', por[k].medio)))))) : ''); };
+    hoja.replaceChildren(e('h3', null, x.dimension), c('div', 'dos', c('div', 'col en', e('b', { className: 't-en' }, 'Inglés'), c('p', 'texto', T(x.ingles))), c('div', 'col es', e('b', { className: 't-es' }, 'Español'), c('p', 'texto', T(x.espanol)))), e('p', null, T(x.lectura)),
+      x.notas.length ? c('div', 'pila', c('p', 'm s', 'Notas que lo sustentan'), c('ul', 'lista', x.notas.map(k => e('li', null, e('button', { className: 'tit', type: 'button', on: { click: () => abrir(por[k]) } }, e('span', { lang: por[k].idioma }, por[k].titulo), c('span', 'm s', `${clave(por[k])}, ${por[k].medio}`)))))) : ''); };
   nav.append(...C.dimensiones.map((x, i) => e('button', { type: 'button', on: { click: () => ver(i) } }, x.dimension)));
   if (C.dimensiones.length) ver(Math.min(S.dim, C.dimensiones.length - 1));
   pon(c('div', 'pila', e('h1', null, 'Comparar'), c('p', 'lede', C.titular)), barras('Encuadre de las notas', 'encuadre'), barras('Tono', 'tono'),
     c('section', 'pila', e('h2', null, 'Dimensión por dimensión'), c('div', 'dims', nav, hoja)),
-    C.vocabulario.length && c('section', 'pila', e('h2', null, 'Mismo concepto, otras palabras'), c('ul', 'lista', C.vocabulario.map(v => e('li', null, c('div', 'tit', e('span', null, `${v.concepto}: `, e('b', { className: 't-en', lang: 'en' }, v.en_ingles), ' / ', e('b', { className: 't-es' }, v.en_espanol)), c('span', 'm s', v.matiz)))))),
-    c('div', 'dos', c('section', 'pila', e('h2', null, 'En qué coinciden'), e('ul', null, C.coincidencias.map(x => e('li', null, x)))), c('section', 'pila', e('h2', null, 'Límites de este análisis'), e('ul', null, C.limitaciones.map(x => e('li', null, x))))),
+    C.vocabulario.length && c('section', 'pila', e('h2', null, 'Mismo concepto, otras palabras'), c('ul', 'lista', C.vocabulario.map(v => e('li', null, c('div', 'tit', e('span', null, `${v.concepto}: `, e('b', { className: 't-en', lang: 'en' }, T(v.en_ingles)), ' / ', e('b', { className: 't-es' }, T(v.en_espanol))), c('span', 'm s', T(v.matiz))))))),
+    c('div', 'dos', c('section', 'pila', e('h2', null, 'En qué coinciden'), e('ul', null, C.coincidencias.map(x => e('li', null, T(x))))), c('section', 'pila', e('h2', null, 'Límites de este análisis'), e('ul', null, C.limitaciones.map(x => e('li', null, T(x)))))),
     c('div', 'fila', e('a', { className: 'btn', href: `/api/analisis/${d.id}/csv` }, 'Descargar CSV'), e('a', { className: 'btn', href: `/api/analisis/${d.id}`, download: `${d.id}.json` }, 'Descargar JSON')));
 }
 function ficha(n) { const f = n.ficha; return [e('h2', { lang: n.idioma }, n.titulo), c('p', 'm', `${n.medio}, ${LANG[n.idioma].toLowerCase()}`), c('p', 'texto', f.resumen),
@@ -69,7 +72,7 @@ function notas() {
   titulo('Notas'); if (!S.d) return vacio('Aquí verás cada nota con su encuadre, sus voces y lo que deja fuera.');
   const caja = c('ul', 'lista'), seg = e('div', { className: 'seg', role: 'group', 'aria-label': 'Idioma' });
   const ver = i => { S.idioma = i; [...seg.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.i === i));
-    caja.replaceChildren(...S.d.notas.filter(n => i === 'todas' || n.idioma === i).map(n => e('li', null, e('button', { className: 'tit', type: 'button', on: { click: () => abrir(n) } }, e('span', { lang: n.idioma }, n.titulo), c('span', 'm s', e('b', { className: 't-' + n.idioma }, LANG[n.idioma]), ` ${n.medio}. Encuadre: ${n.ficha.encuadre}. Tono: ${n.ficha.tono}.`))))); };
+    caja.replaceChildren(...S.d.notas.filter(n => i === 'todas' || n.idioma === i).map(n => e('li', null, e('button', { className: 'tit', type: 'button', on: { click: () => abrir(n) } }, e('span', { lang: n.idioma }, n.titulo), c('span', 'm s', e('b', { className: 't-' + n.idioma }, clave(n)), ` ${n.medio}. Encuadre: ${n.ficha.encuadre}. Tono: ${n.ficha.tono}.`))))); };
   seg.append(...[['todas', 'Todas'], ['en', 'Inglés'], ['es', 'Español']].map(([i, t]) => e('button', { type: 'button', 'data-i': i, on: { click: () => ver(i) } }, t)));
   ver(S.idioma); pon(c('div', 'pila', e('h1', null, 'Notas'), e('div', null, seg)), caja);
 }
@@ -111,7 +114,7 @@ function revelar(g, N) {
       if (!L.guardar(g)) { aviso.textContent = 'Este navegador no permite guardar tu avance.'; return; } lectura(); M.scrollTop = 0; } } },
     e('h2', null, `Terminaste: ${n.puntos} ${n.puntos === 1 ? 'punto' : 'puntos'}`), opciones('peso', '¿Cuánto te pesó? 1 es ligero, 5 es muy pesado', [1, 2, 3, 4, 5]), opciones('valio', '¿Valió la pena? 1 es nada, 5 es mucho', [1, 2, 3, 4, 5]), aviso, e('div', null, e('button', { className: 'btn p' }, 'Guardar mi lectura')));
   pon(c('div', 'pila', e('h1', null, 'Tu lectura frente a la de Claude'), c('p', 'lede', 'Ninguna es la respuesta correcta. Mira dónde difieren y vuelve a la nota si dudas.')),
-    c('div', 'dos', c('section', 'pila', e('h2', null, 'Tú'), b.encuadre && e('p', null, `Encuadre: ${b.encuadre}`), c('p', 'texto', b.texto)), c('section', 'pila', e('h2', null, 'Claude'), n.id === 1 ? [e('p', null, `Encuadre: ${N[0].ficha.encuadre}`), c('p', 'texto', N[0].ficha.explicacion_encuadre)] : n.id === 2 ? N.map(x => e('div', null, e('b', { className: 't-' + x.idioma }, x.medio), c('p', 'texto', x.ficha.explicacion_encuadre))) : [c('p', 'texto', C.titular), c('p', 'texto', C.narrativa_ingles), c('p', 'texto', C.narrativa_espanol)])), f);
+    c('div', 'dos', c('section', 'pila', e('h2', null, 'Tú'), b.encuadre && e('p', null, `Encuadre: ${b.encuadre}`), c('p', 'texto', b.texto)), c('section', 'pila', e('h2', null, 'Claude'), n.id === 1 ? [e('p', null, `Encuadre: ${N[0].ficha.encuadre}`), c('p', 'texto', N[0].ficha.explicacion_encuadre)] : n.id === 2 ? N.map(x => e('div', null, e('b', { className: 't-' + x.idioma }, x.medio), c('p', 'texto', x.ficha.explicacion_encuadre))) : [c('p', 'texto', C.titular), c('p', 'texto', T(C.narrativa_ingles)), c('p', 'texto', T(C.narrativa_espanol))])), f);
 }
 let siguiendo = false;
 function analizar() {

@@ -117,7 +117,8 @@ def _correr(c):
     return c.get("/api/estado").json()["ultimo"]
 
 
-def test_flujo_completo(web):
+def test_flujo_completo(web, monkeypatch):
+    monkeypatch.setattr(main, 'PUBLICADOS', main.DATOS)
     ident = _correr(web)
     assert len(web.get(f"/api/analisis/{ident}").json()["notas"]) == 10
     csv_ = web.get(f"/api/analisis/{ident}/csv").text
@@ -161,3 +162,9 @@ def test_formulas_csv():
 def test_fuentes_csv():
     fs = scraper.cargar_fuentes()
     assert {f["idioma"] for f in fs} == {"en", "es"} and all(f["feeds"] and f["dominios"] for f in fs)
+
+
+def test_publicados_validos(web):
+    for x in web.get("/api/analisis").json():
+        assert web.get(f"/api/analisis/{x['id']}/csv").status_code == 200
+    assert main._sin_ids("a (en1, es2) b (es3 y en4).") == "a b."

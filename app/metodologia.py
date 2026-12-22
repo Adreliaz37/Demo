@@ -83,7 +83,7 @@ class Vocabulario(BaseModel):
 
 
 class Comparacion(BaseModel):
-    titular: str = Field(description="El hallazgo principal en una oración")
+    titular: str = Field(description="El hallazgo principal en una oración de máximo 18 palabras, sin id de notas")
     narrativa_ingles: str
     narrativa_espanol: str
     dimensiones: list[Dimension] = Field(description="De cuatro a seis: encuadre, protagonistas, voces, causas, tono, llamado a la acción")

@@ -145,6 +145,10 @@ def descargar_csv(ident: str):
                     headers={"Content-Disposition": f'attachment; filename="narrativas-{ident}.csv"'})
 
 
+def _sin_ids(texto: str) -> str:
+    return re.sub(r" ?\((?:(?:en|es)\d+(?:, | y )?)+\)", "", texto)
+
+
 def _base(req: Request) -> str:
     return os.environ.get("RENDER_EXTERNAL_URL", str(req.base_url)).rstrip("/")
 
@@ -156,7 +160,7 @@ def rss(req: Request):
         f"<item><title>{escape(d['tema'])}: {escape(d['comparacion']['titular'])}</title>"
         f"<link>{escape(base)}/#hoy/{d['id']}</link><guid isPermaLink=\"false\">{d['id']}</guid>"
         f"<pubDate>{format_datetime(datetime.fromisoformat(d['fecha']))}</pubDate>"
-        f"<description>{escape(d['comparacion']['narrativa_ingles'])} {escape(d['comparacion']['narrativa_espanol'])}</description></item>"
+        f"<description>{escape(_sin_ids(d['comparacion']['narrativa_ingles']))} {escape(_sin_ids(d['comparacion']['narrativa_espanol']))}</description></item>"
         for d in _recientes(20))
     return Response(f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Dos narrativas</title>'
                     f"<link>{escape(base)}/</link><description>Cómo cuentan el mismo tema los medios en inglés y en español</description>"
