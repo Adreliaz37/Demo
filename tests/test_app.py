@@ -1,12 +1,14 @@
+import re
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
+import feedparser
 import pytest
 from fastapi.testclient import TestClient
 
-from app import analisis, main, metodologia as m, scraper
+from app import analisis, main, metodologia as m, scraper, seguridad
 
 PARRAFO = "<p>" + "La comunidad se reunió en la plaza para hablar del tema. " * 20 + "</p>"
 
@@ -94,20 +96,68 @@ def test_pocas_notas():
         analisis.analizar("tema", _notas(8, 2), cliente=ClienteFalso())
 
 
-def test_api(monkeypatch, tmp_path):
+@pytest.fixture
+def web(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "DATOS", tmp_path)
     monkeypatch.setattr(main, "raspar", lambda _: (_notas(5, 5), []))
+    monkeypatch.setattr(main, "por_dia", seguridad.Limite(1, 60))
+    for n, m_ in (("api", 500), ("fallos", 8), ("fallos_todos", 100)):
+        monkeypatch.setattr(seguridad, n, seguridad.Limite(m_, 60))
     monkeypatch.setattr(analisis.anthropic, "Anthropic", ClienteFalso)
-    monkeypatch.setenv("CLAVE_ACCESO", "ñ1"); monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
-    c = TestClient(main.app)
-    assert c.post("/api/analizar", json={"tema": "abc"}).status_code == 401
-    assert c.post("/api/analizar", json={"tema": "abc"}, headers={"X-Clave": "ñ1".encode()}).status_code in (202, 401)
-    monkeypatch.setenv("CLAVE_ACCESO", "k")
-    main.candado.acquire(timeout=5); main.candado.release()
-    assert c.post("/api/analizar", json={"tema": "abc"}, headers={"X-Clave": "k"}).status_code == 202
-    for _ in range(50):
+    monkeypatch.setenv("CLAVE_ACCESO", "k"); monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    return TestClient(main.app)
+
+
+def _correr(c):
+    assert c.post("/api/analizar", json={"tema": "=abc"}, headers={"X-Clave": "k"}).status_code == 202
+    for _ in range(100):
         if not c.get("/api/estado").json()["activo"]: break
         time.sleep(.05)
-    ident = c.get("/api/estado").json()["ultimo"]
-    assert len(c.get(f"/api/analisis/{ident}").json()["notas"]) == 10
-    assert c.get("/api/analisis/../x").status_code == 404
+    main.candado.acquire(timeout=5); main.candado.release()
+    return c.get("/api/estado").json()["ultimo"]
+
+
+def test_flujo_completo(web):
+    ident = _correr(web)
+    assert len(web.get(f"/api/analisis/{ident}").json()["notas"]) == 10
+    csv_ = web.get(f"/api/analisis/{ident}/csv").text
+    assert csv_.count("https://x") == 10
+    x = feedparser.parse(web.get("/feed.xml").text)
+    assert not x.bozo and x.entries[0].title == "=abc: t"
+    assert web.post("/api/analizar", json={"tema": "abc"}, headers={"X-Clave": "k"}).status_code == 429  # tope diario
+
+
+def test_clave(web):
+    codigos = [web.post("/api/analizar", json={"tema": "abc"}, headers={"X-Clave": "mal"}).status_code for _ in range(9)]
+    assert codigos == [401] * 8 + [429]
+    assert web.post("/api/probar-fuentes", headers={"X-Clave": "k"}).status_code == 429
+
+
+def test_limites(web, monkeypatch):
+    assert web.post("/api/analizar", content=b"x" * 20_000).status_code == 413
+    monkeypatch.setattr(seguridad, "api", seguridad.Limite(2, 60))
+    assert [web.get("/api/estado").status_code for _ in range(3)] == [200, 200, 429]
+
+
+def test_cabeceras_y_paginas(web):
+    for ruta, codigo in (("/", 200), ("/privacidad", 200), ("/no-existe", 404), ("/api/analisis/x", 404),
+                         ("/static/app.js", 200), ("/static/../main.py", 404), ("/robots.txt", 200), ("/sitemap.xml", 200)):
+        r = web.get(ruta)
+        assert r.status_code == codigo, ruta
+        assert "unsafe" not in r.headers["content-security-policy"] and r.headers["x-frame-options"] == "DENY"
+
+
+def test_sin_codigo_en_linea():
+    for f in main.ESTATICOS.glob("*.html"):
+        h = f.read_text(encoding="utf-8")
+        assert not re.search(r"<style|\sstyle=|\son\w+=|<script(?![^>]*src=)", h), f.name
+    assert "innerHTML" not in (main.ESTATICOS / "app.js").read_text(encoding="utf-8")
+
+
+def test_formulas_csv():
+    assert main._celda("=1+1") == "'=1+1" and main._celda(["a", "b"]) == "a; b"
+
+
+def test_fuentes_csv():
+    fs = scraper.cargar_fuentes()
+    assert {f["idioma"] for f in fs} == {"en", "es"} and all(f["feeds"] and f["dominios"] for f in fs)

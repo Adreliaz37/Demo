@@ -1,46 +1,15 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dos narrativas</title>
-<style>
-:root{--f:#fff;--t:#1b1d21;--s:#5a606b;--l:#d9dce1;--en:#1f5fa8;--es:#a83c1f;--p:#f5f6f7}
-@media(prefers-color-scheme:dark){:root{--f:#15171a;--t:#eceef1;--s:#a4abb6;--l:#343941;--en:#82b4ee;--es:#f09a7e;--p:#1e2125}}
-*{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:17px/1.55 system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:32px 16px 80px}h1{font-size:2rem;margin:0}h2{font-size:1.3rem;margin:44px 0 12px}h3{font-size:1.05rem;margin:0 0 6px}
-p{margin:0 0 12px}.s{color:var(--s);font-size:.9rem}form{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:24px 0 12px}
-label{flex:1 1 200px;font-size:.9rem}label.g{flex:3 1 300px}input,button{font:inherit;padding:10px 12px;border:1px solid var(--s);border-radius:6px;background:var(--f);color:var(--t)}
-input{display:block;width:100%;margin-top:4px}button{background:var(--t);color:var(--f);cursor:pointer}button:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--en);outline-offset:2px}#hist button{background:none;color:var(--t);border:0;padding:6px 0;text-decoration:underline;text-align:left}
-.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:24px}.en h3,b.en{color:var(--en)}.es h3,b.es{color:var(--es)}
-.fila{border-top:1px solid var(--l);padding:18px 0}.tit{font-size:1.5rem;line-height:1.3;font-weight:600}a{color:inherit}
-details{border-top:1px solid var(--l);padding:12px 0}summary{cursor:pointer}blockquote{margin:8px 0;padding:8px 12px;background:var(--p)}#msg{min-height:1.6em}
-</style></head><body><main>
-<h1>Dos narrativas</h1><p class="s">Cómo cuentan el mismo tema los medios en inglés y en español.</p>
-<form id="f"><label class="g">Tema<input id="tema" required minlength="3" maxlength="200" value="inmigración"></label>
-<label>Clave de acceso<input id="clave" type="password" required autocomplete="current-password"></label><button id="b">Analizar</button></form>
-<p id="msg" role="status"></p><p class="s" id="fuentes"></p><section id="r"></section><section id="hist"></section></main>
-<script>
-const $=i=>document.getElementById(i),api=async(u,o)=>{const r=await fetch(u,o),d=await r.json();if(!r.ok)throw Error(typeof d.detail=='string'?d.detail:'Revisa los datos.');return d}
-// Todo el contenido externo entra como texto, nunca como HTML.
-const e=(t,x,c)=>{const n=document.createElement(t);if(c)n.className=c;for(const k of [].concat(x??[]))n.append(k);return n}
-const enlace=n=>{const a=e('a',n.titulo||n.url);if(/^https?:/.test(n.url))a.href=n.url;a.target='_blank';a.rel='noopener noreferrer';return a}
-const lista=x=>x.length?x.join(', '):'ninguno',LANG={en:'Inglés',es:'Español'}
-function pintar(d){const c=d.comparacion,R=$('r');R.replaceChildren()
- const por=Object.fromEntries(d.notas.map(n=>[n.id,n]))
- R.append(e('h2',d.tema),e('p',c.titular,'tit'),e('p',`${d.notas.length} notas analizadas de ${d.recolectadas} recolectadas. ${new Date(d.fecha).toLocaleString('es')}`,'s'))
- R.append(e('div',[e('div',[e('h3','En inglés'),e('p',c.narrativa_ingles)],'en'),e('div',[e('h3','En español'),e('p',c.narrativa_espanol)],'es')],'dos'))
- R.append(e('h2','Comparación'))
- for(const x of c.dimensiones)R.append(e('div',[e('h3',x.dimension),e('div',[e('p',[e('b','Inglés: ','en'),x.ingles]),e('p',[e('b','Español: ','es'),x.espanol])],'dos'),e('p',x.lectura),e('p',['Notas: ',...x.notas.flatMap((i,k)=>[k?'; ':'',enlace(por[i])])],'s')],'fila'))
- if(c.vocabulario.length){R.append(e('h2','Vocabulario'));for(const v of c.vocabulario)R.append(e('div',[e('h3',v.concepto),e('p',[e('b',v.en_ingles,'en'),' / ',e('b',v.en_espanol,'es')]),e('p',v.matiz)],'fila'))}
- R.append(e('h2','Coincidencias'),e('ul',c.coincidencias.map(x=>e('li',x))),e('h2','Limitaciones'),e('ul',c.limitaciones.map(x=>e('li',x))),e('h2','Notas'))
- for(const n of d.notas){const f=n.ficha;R.append(e('details',[e('summary',[e('b',LANG[n.idioma]+' ',n.idioma),`${n.titulo} (${n.medio})`]),e('p',f.resumen),e('p',`Encuadre: ${f.encuadre}. ${f.explicacion_encuadre}`),e('p',`Tono: ${f.tono}. Protagonistas: ${lista(f.protagonistas)}. Afectados: ${lista(f.afectados)}. Responsables según la nota: ${lista(f.responsables)}.`),e('p',`Voces citadas: ${lista(f.voces_citadas)}.`),e('p',`Palabras clave: ${lista(f.palabras_clave)}.`),e('p',`Lo que falta: ${lista(f.omisiones)}.`),...f.citas.map(q=>e('blockquote',[`«${q.texto}» `,e('span',q.por_que_importa,'s')])),e('p',[ 'Leer la nota: ',enlace(n)])]))}
- R.append(e('details',[e('summary','Qué se leyó de cada medio'),e('ul',d.medios.map(x=>e('li',`${x.medio}: ${x.extraidas} notas con texto de ${x.en_feed} en el feed; ${x.errores.length} errores`)))]))}
-async function hist(abrir){const l=await api('/api/analisis'),H=$('hist');H.replaceChildren();if(!l.length)return
- H.append(e('h2','Análisis guardados'));for(const x of l){const b=e('button',`${x.tema}, ${x.notas} notas, ${new Date(x.fecha).toLocaleString('es')}`);b.onclick=async()=>{pintar(await api('/api/analisis/'+x.id));scrollTo(0,0)};H.append(e('div',b))}
- if(abrir)pintar(await api('/api/analisis/'+l[0].id))}
-async function seguir(){$('b').disabled=true;for(;;){let s;try{s=await api('/api/estado')}catch{await new Promise(r=>setTimeout(r,4000));continue}
- if(s.activo){$('msg').textContent=s.paso+'…';await new Promise(r=>setTimeout(r,2500));continue}
- $('b').disabled=false;$('msg').textContent=s.error||(s.ultimo?'Análisis listo.':'El servidor se reinició antes de terminar. Vuelve a intentarlo.');if(s.ultimo)await hist(true);return}}
-$('f').onsubmit=async v=>{v.preventDefault();try{await api('/api/analizar',{method:'POST',headers:{'Content-Type':'application/json','X-Clave':$('clave').value},body:JSON.stringify({tema:$('tema').value})});seguir()}catch(x){$('msg').textContent=x.message}}
-api('/api/fuentes').then(l=>$('fuentes').textContent=['en','es'].map(i=>LANG[i]+': '+l.filter(f=>f.idioma==i).map(f=>f.medio).join(', ')).join('. ')+'.')
-hist(true).catch(x=>$('msg').textContent=x.message);api('/api/estado').then(s=>s.activo&&seguir())
-</script></body></html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dos narrativas</title><meta name="description" content="Compara cómo cuentan el mismo tema los medios en inglés y en español.">
+<meta name="theme-color" content="#802729"><meta property="og:title" content="Dos narrativas"><meta property="og:description" content="Compara cómo cuentan el mismo tema los medios en inglés y en español."><meta property="og:type" content="website"><meta property="og:locale" content="es_US">
+<link rel="icon" href="/static/icono.svg" type="image/svg+xml"><link rel="manifest" href="/static/manifest.webmanifest"><link rel="alternate" type="application/rss+xml" title="Dos narrativas" href="/feed.xml">
+<link rel="preload" href="/static/fuentes/montserrat.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/static/tema.js"></script><link rel="stylesheet" href="/static/estilo.css"><script src="/static/app.js" type="module"></script></head>
+<body><a class="salto" href="#main" id="salto">Saltar al contenido</a>
+<div class="app"><aside class="lado"><a class="marca" href="#hoy"><img src="/static/icono.svg" alt="" width="32" height="32"><span>Dos narrativas</span></a><nav class="menu" id="menu" aria-label="Principal"></nav>
+<div class="pie"><a href="/feed.xml">RSS</a><a href="/privacidad">Privacidad</a></div></aside>
+<header class="arriba"><select id="cual" aria-label="Análisis" hidden></select><button class="btn" id="tema" type="button"></button></header>
+<main id="main" tabindex="-1"><noscript>Esta página necesita JavaScript. Los análisis también están en <a href="/feed.xml">RSS</a>.</noscript></main>
+<nav class="abajo" id="abajo" aria-label="Principal"></nav></div>
+<dialog id="panel" aria-label="Detalle"><div class="dcab"><button class="btn" id="cerrar" type="button">Cerrar</button></div><div class="dcue" id="dcue"></div></dialog>
+</body></html>
