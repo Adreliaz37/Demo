@@ -27,7 +27,7 @@ ESTATICOS = RAIZ / "static"
 PUBLICADOS = RAIZ.parent / "publicados"  # análisis guardados en el repo: sobreviven a los reinicios
 DATOS = Path(os.environ.get("DIR_DATOS", "datos"))
 DATOS.mkdir(parents=True, exist_ok=True)
-MAX_POR_MEDIO = int(os.environ.get("MAX_POR_MEDIO", "30"))
+MAX_POR_MEDIO = int(os.environ.get("MAX_POR_MEDIO", "50"))
 por_dia = Limite(int(os.environ.get("MAX_ANALISIS_DIA", "10")), 86_400)
 
 app = FastAPI(title="Dos narrativas", docs_url=None, redoc_url=None, openapi_url=None)
@@ -119,7 +119,7 @@ def _leer(ident: str) -> dict:
 
 @app.get("/api/analisis")
 def listar():
-    return [{"id": d["id"], "tema": d["tema"], "fecha": d["fecha"], "notas": len(d["notas"])} for d in _recientes()]
+    return [{"id": d["id"], "tema": d["tema"], "fecha": d["fecha"], "notas": len(d["notas"]), "mismo_hecho": bool(d.get("hechos"))} for d in _recientes()]
 
 
 @app.get("/api/analisis/{ident}")
@@ -138,9 +138,9 @@ def descargar_csv(ident: str):
     w = csv.writer(b)
     base = ["id", "medio", "idioma", "titulo", "url", "fecha"]
     de_ficha = ["encuadre", "tono", "protagonistas", "afectados", "responsables", "voces_citadas", "palabras_clave", "omisiones", "resumen"]
-    w.writerow(base + de_ficha)
+    w.writerow(["hecho"] + base + de_ficha)
     for n in d["notas"]:
-        w.writerow([_celda(n[c]) for c in base] + [_celda(n["ficha"][c]) for c in de_ficha])
+        w.writerow([_celda(n.get("hecho", ""))] + [_celda(n[c]) for c in base] + [_celda(n["ficha"][c]) for c in de_ficha])
     return Response("\ufeff" + b.getvalue(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="narrativas-{ident}.csv"'})
 

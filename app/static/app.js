@@ -36,7 +36,7 @@ function titularesDe(i) {
 }
 function hoy() {
   titulo('Hoy'); const d = S.d, C = d?.comparacion;
-  pon(d ? c('div', 'pila', c('p', 'm', `${d.tema}, ${d.notas.length} notas de ${d.recolectadas} leídas`), e('h1', { className: C.titular.length > 110 ? 'largo' : '' }, C.titular),
+  pon(d ? c('div', 'pila', c('p', 'm', `${d.tema}, ${d.hechos ? d.hechos.length + ' hechos en ambos idiomas, ' : ''}${d.notas.length} notas de ${d.recolectadas} leídas`), e('h1', { className: C.titular.length > 110 ? 'largo' : '' }, C.titular),
       c('div', 'fila', e('a', { className: 'btn p', href: '#lectura' }, 'Leer a fondo'), e('a', { className: 'btn', href: '#comparar' }, 'Ver la comparación')))
     : c('div', 'pila', e('h1', null, 'El mismo hecho, contado dos veces'), c('p', 'lede', 'Compara cómo narran un tema los medios en inglés y en español. Elige un tema y Claude lee las notas de los dos lados.'), e('p', null, e('a', { className: 'btn p', href: '#analizar' }, 'Hacer el primer análisis'))),
     d && c('div', 'dos', c('section', 'col en', e('h2', null, 'En inglés'), c('p', 'texto', T(C.narrativa_ingles))), c('section', 'col es', e('h2', null, 'En español'), c('p', 'texto', T(C.narrativa_espanol)))),
@@ -59,6 +59,8 @@ function comparar() {
   nav.append(...C.dimensiones.map((x, i) => e('button', { type: 'button', on: { click: () => ver(i) } }, x.dimension)));
   if (C.dimensiones.length) ver(Math.min(S.dim, C.dimensiones.length - 1));
   pon(c('div', 'pila', e('h1', null, 'Comparar'), c('p', 'lede', C.titular)), barras('Encuadre de las notas', 'encuadre'), barras('Tono', 'tono'),
+    d.hechos?.length && c('section', 'pila', e('h2', null, 'Hecho por hecho'), c('p', 'm', 'Cada hecho se publicó en los dos idiomas.'), c('div', 'hechos', d.hechos.map((h, i) => e('details', { open: i === 0 }, e('summary', null, h.hecho, c('span', 'm s', h.relacion)), c('div', 'pila', c('p', 'fuerte', T(h.diferencia)),
+      c('div', 'dos', [['en', h.en_ingles, h.solo_ingles], ['es', h.en_espanol, h.solo_espanol]].map(([l, t, solo]) => c('div', 'col ' + l, e('b', { className: 't-' + l }, LANG[l]), c('p', 'texto', T(t)), solo.length > 0 && [c('p', 'm s', 'Solo de este lado'), e('ul', null, solo.map(x => e('li', null, T(x))))], h.notas.map(k => por[k]).filter(n => n?.idioma === l).map(n => e('button', { className: 'tit', type: 'button', on: { click: () => abrir(n) } }, e('span', { lang: l }, n.titulo), c('span', 'm s', `${clave(n)}, ${n.medio}`))))))))))),
     c('section', 'pila', e('h2', null, 'Dimensión por dimensión'), c('div', 'dims', nav, hoja)),
     C.vocabulario.length && c('section', 'pila', e('h2', null, 'Mismo concepto, otras palabras'), c('ul', 'lista', C.vocabulario.map(v => e('li', null, c('div', 'tit', e('span', null, `${v.concepto}: `, e('b', { className: 't-en', lang: 'en' }, T(v.en_ingles)), ' / ', e('b', { className: 't-es' }, T(v.en_espanol))), c('span', 'm s', T(v.matiz))))))),
     c('div', 'dos', c('section', 'pila', e('h2', null, 'En qué coinciden'), e('ul', null, C.coincidencias.map(x => e('li', null, T(x))))), c('section', 'pila', e('h2', null, 'Límites de este análisis'), e('ul', null, C.limitaciones.map(x => e('li', null, T(x)))))),
@@ -81,6 +83,10 @@ function elegir(nv, hechas) {
   // Primero lo que no se ha leído; las notas se reparten entre los dos idiomas.
   const v = hechas.flatMap(h => h.notas), orden = i => S.d.notas.filter(n => n.idioma === i).sort((a, b) => v.filter(x => x === S.d.id + a.id).length - v.filter(x => x === S.d.id + b.id).length);
   if (nv.notas === 1) return [orden(hechas.length % 2 ? 'es' : 'en')[0].id];
+  if (S.d.hechos?.length >= nv.notas / 2) { // cada pareja cuenta el mismo hecho
+    const leidas = h => h.notas.filter(i => v.includes(S.d.id + i)).length, nota = i => S.d.notas.find(n => n.id === i);
+    return [...S.d.hechos].sort((a, b) => leidas(a) - leidas(b)).slice(0, nv.notas / 2).flatMap(h => ['en', 'es'].map(l => h.notas.find(i => nota(i).idioma === l)));
+  }
   return [...orden('en').slice(0, nv.notas / 2), ...orden('es').slice(0, nv.notas / 2)].map(n => n.id);
 }
 function lectura() {
@@ -122,7 +128,7 @@ function analizar() {
   const tema = e('input', { required: true, minLength: 3, maxLength: 200, value: 'inmigración', autocomplete: 'off' }), clave = e('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const f = e('form', { className: 'carta pila', on: { submit: async v => { v.preventDefault(); btn.disabled = true; msg.className = ''; msg.textContent = 'Empezando…'; try { await api('/api/analizar', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Clave': clave.value }, body: JSON.stringify({ tema: tema.value }) }); seguir(); } catch (x) { btn.disabled = false; msg.className = 'err'; msg.textContent = x.message; } } } },
     e('label', { className: 'campo' }, 'Tema', tema), e('label', { className: 'campo' }, 'Clave de acceso', clave), e('div', null, btn), msg);
-  pon(c('div', 'pila', e('h1', null, 'Analizar un tema'), c('p', 'lede', 'Se leen las notas recientes de los seis medios. Hacen falta al menos 10 sobre el tema, 4 por idioma. Los temas amplios funcionan mejor.')), !S.listo && c('p', 'err', 'Falta la llave de Anthropic en el servidor. Hasta entonces no se puede analizar.'), f, src);
+  pon(c('div', 'pila', e('h1', null, 'Analizar un tema'), c('p', 'lede', 'Se leen las notas recientes de los seis medios. Solo entran hechos publicados en inglés y en español, con al menos 10 notas en total. Para buscar en todo, escribe «todas las noticias».')), !S.listo && c('p', 'err', 'Falta la llave de Anthropic en el servidor. Hasta entonces no se puede analizar.'), f, src);
   api('/api/fuentes').then(l => { src.textContent = ['en', 'es'].map(i => `${LANG[i]}: ${l.filter(x => x.idioma === i).map(x => x.medio).join(', ')}.`).join(' '); }).catch(() => {});
 }
 async function seguir() {
@@ -136,7 +142,7 @@ async function seguir() {
 async function traer(id) {
   S.lista = await api('/api/analisis'); const cual = $('cual'); id = S.lista.some(x => x.id === id) ? id : S.lista[0]?.id;
   if (id) { S.d = await api('/api/analisis/' + id); S.dim = 0; } cual.hidden = !S.lista.length;
-  cual.replaceChildren(...S.lista.map(x => e('option', { value: x.id, selected: x.id === id }, `${x.tema}, ${cuando(x.fecha)}`)));
+  cual.replaceChildren(...S.lista.map(x => e('option', { value: x.id, selected: x.id === id }, `${x.tema}, ${cuando(x.fecha)}${x.mismo_hecho ? '' : ' (método anterior)'}`)));
 }
 async function ruta(mueve) {
   const [v0, id] = location.hash.slice(1).split('/'), v = Object.hasOwn(VISTAS, v0) ? v0 : 'hoy';

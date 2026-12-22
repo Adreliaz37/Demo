@@ -35,6 +35,7 @@ main{grid-column:2;overflow-y:auto;padding:clamp(20px,3.4vw,44px) clamp(16px,3vw
 .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
 .col{display:grid;gap:12px;align-content:start;border-top:4px solid}.col{padding-top:14px}.col.en{border-color:var(--en)}.col.es{border-color:var(--es)}
 .t-en{color:var(--en)}.t-es{color:var(--es)}.texto{font:400 18px/1.6 var(--read);color:var(--ink2);max-width:66ch}
+.hechos details{border-top:1px solid var(--line);padding:4px 0}.hechos details>.pila{padding:8px 0 22px;gap:18px}.hechos summary{cursor:pointer;font:600 17px/1.4 var(--display);padding:12px 0}.hechos summary span{display:block;font:400 14px var(--body)}.fuerte{font-size:17px;max-width:70ch}
 .ref{font:600 .82em var(--body);padding:0 2px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}ul:not(.lista){padding-left:20px;margin:0;display:grid;gap:10px;line-height:1.6}
 .lista{list-style:none;margin:0;padding:0}.lista>li{border-bottom:1px solid var(--line)}
 .tit{display:grid;gap:3px;padding:13px 0;color:var(--ink);text-decoration:none;font-weight:500;line-height:1.4;width:100%;text-align:left}.tit:hover span:first-child{text-decoration:underline;text-underline-offset:3px}

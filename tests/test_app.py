@@ -65,9 +65,12 @@ class ClienteFalso:
     """Sustituye la red de Anthropic solo en las pruebas."""
     def __init__(self): self.beta = SimpleNamespace(messages=self)
     def parse(self, output_format, messages, **_):
-        if output_format is m.Seleccion:
-            pre = "en" if "notas en inglés" in messages[0]["content"] else "es"
-            r = m.Seleccion(ids=[f"{pre}{i}" for i in range(20)] + ["inventado"])
+        if output_format is m.Emparejamiento:
+            r = m.Emparejamiento(hechos=[m.Candidato(hecho=f"h{i}", en=[f"en{i}"], es=[f"es{i}", "inventado"]) for i in range(9)]
+                                 + [m.Candidato(hecho="repetido", en=["en0"], es=["es0"])])
+        elif output_format is m.Hecho:
+            r = m.Hecho(mismo_hecho='id="en1"' not in messages[0]["content"], hecho="h", relacion="cobertura propia", en_ingles="a",
+                        en_espanol="b", diferencia="d", solo_ingles=[], solo_espanol=[])
         elif output_format is m.Ficha:
             r = m.Ficha(resumen="r", encuadre="otro", explicacion_encuadre="e", tono="neutral", protagonistas=[],
                         afectados=[], responsables=[], voces_citadas=[], palabras_clave=[], omisiones=[],
@@ -85,21 +88,24 @@ def _notas(en, es):
 
 def test_analisis():
     r = analisis.analizar("tema", _notas(6, 9), cliente=ClienteFalso())
-    assert len(r["notas"]) == 6 + m.MAX_POR_IDIOMA
+    ids = [n["id"] for n in r["notas"]]
+    # en1 no se confirmó como mismo hecho; es6-es8 no tienen pareja en inglés
+    assert ids == [f"en{i}" for i in (0, 2, 3, 4, 5)] + [f"es{i}" for i in (0, 2, 3, 4, 5)]
+    assert all({i[:2] for i in h["notas"]} == {"en", "es"} for h in r["hechos"])
     assert [c["texto"] for c in r["notas"][0]["ficha"]["citas"]] == ["“hola  mundo”"]
-    assert r["comparacion"]["dimensiones"][0]["notas"] == ["en1"]
+    assert r["comparacion"]["dimensiones"][0]["notas"] == []
     assert "texto" not in r["notas"][0]
 
 
 def test_pocas_notas():
-    with pytest.raises(analisis.ErrorAnalisis, match="2 en español"):
+    with pytest.raises(analisis.ErrorAnalisis, match="solo hay 2 notas"):
         analisis.analizar("tema", _notas(8, 2), cliente=ClienteFalso())
 
 
 @pytest.fixture
 def web(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "DATOS", tmp_path)
-    monkeypatch.setattr(main, "raspar", lambda _: (_notas(5, 5), []))
+    monkeypatch.setattr(main, "raspar", lambda _: (_notas(6, 6), []))
     monkeypatch.setattr(main, "por_dia", seguridad.Limite(1, 60))
     for n, m_ in (("api", 500), ("fallos", 8), ("fallos_todos", 100)):
         monkeypatch.setattr(seguridad, n, seguridad.Limite(m_, 60))

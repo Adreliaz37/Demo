@@ -1,4 +1,4 @@
-"""Llamadas a Claude: seleccionar, codificar cada nota y comparar."""
+"""Llamadas a Claude: emparejar hechos, codificar cada nota y comparar."""
 import json
 import os
 import re
@@ -52,15 +52,31 @@ def cita_literal(cita: str, texto: str) -> bool:
     return bool(_normal(cita)) and _normal(cita) in _normal(texto)
 
 
-def seleccionar(cliente, tema: str, notas: list[dict], idioma: str) -> list[dict]:
-    propias = {n["id"]: n for n in notas if n["idioma"] == idioma}
-    if not propias:
-        return []
-    lista = "\n\n".join(f"[{n['id']}] {n['medio']} | {n['titulo']}\n{n['texto'][:400]}" for n in propias.values())
-    r = _pedir(cliente, m.SELECCION.format(tema=tema, idioma=IDIOMAS[idioma],
-                                         maximo=m.MAX_POR_IDIOMA, lista=lista), m.Seleccion)
-    ids = [i for i in dict.fromkeys(r.ids) if i in propias]
-    return [propias[i] for i in ids[:m.MAX_POR_IDIOMA]]
+def emparejar(cliente, tema: str, notas: list[dict]) -> list[dict]:
+    """Hechos candidatos con notas en los dos idiomas."""
+    por_id = {n["id"]: n for n in notas}
+    lista = "\n\n".join(f"[{n['id']}] {n['medio']} | {n['fecha']} | {n['titulo']}\n{n['texto'][:400]}" for n in notas)
+    r = _pedir(cliente, m.EMPAREJAR.format(tema=tema, maximo=m.MAX_HECHOS, lado=m.MAX_POR_LADO, lista=lista), m.Emparejamiento)
+    usados, hechos = set(), []
+    for c in r.hechos[:m.MAX_HECHOS]:
+        lados = {}
+        for idioma, ids in (("en", c.en), ("es", c.es)):
+            lados[idioma] = [i for i in dict.fromkeys(ids)
+                             if i in por_id and por_id[i]["idioma"] == idioma and i not in usados][:m.MAX_POR_LADO]
+        if lados["en"] and lados["es"]:
+            usados.update(lados["en"] + lados["es"])
+            hechos.append({"hecho": c.hecho, "notas": [por_id[i] for i in lados["en"] + lados["es"]]})
+    return hechos
+
+
+def confirmar(cliente, candidato: dict) -> dict | None:
+    """Lee los textos completos: confirma que es el mismo hecho y compara. None si no lo es."""
+    textos = "\n\n".join(f'<nota id="{n["id"]}" medio="{n["medio"]}" idioma="{IDIOMAS[n["idioma"]]}">\n'
+                         f'<titulo>{n["titulo"]}</titulo>\n{n["texto"]}\n</nota>' for n in candidato["notas"])
+    h = _pedir(cliente, m.HECHO.format(notas=textos), m.Hecho).model_dump()
+    if not h.pop("mismo_hecho"):
+        return None
+    return h | {"notas": [n["id"] for n in candidato["notas"]]}
 
 
 def codificar(cliente, tema: str, nota: dict) -> dict:
@@ -74,23 +90,30 @@ def codificar(cliente, tema: str, nota: dict) -> dict:
 
 def analizar(tema: str, notas: list[dict], avisar=lambda _: None, cliente=None) -> dict:
     cliente = cliente or anthropic.Anthropic()
-    avisar(f"Buscando el tema entre {len(notas)} notas")
-    en, es = (seleccionar(cliente, tema, notas, i) for i in ("en", "es"))
-    if min(len(en), len(es)) < m.MIN_POR_IDIOMA or len(en) + len(es) < m.MIN_NOTAS:
+    avisar(f"Buscando hechos cubiertos en ambos idiomas entre {len(notas)} notas")
+    candidatos = emparejar(cliente, tema, notas)
+    avisar(f"Confirmando {len(candidatos)} hechos con los textos completos")
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        hechos = [h for h in ex.map(lambda c: confirmar(cliente, c), candidatos) if h]
+    por_id = {n["id"]: n for n in notas}
+    elegidas = [por_id[i] for h in hechos for i in h["notas"]]
+    elegidas.sort(key=lambda n: n["idioma"])
+    if len(elegidas) < m.MIN_NOTAS:
+        halladas = " Hechos encontrados: " + "; ".join(h["hecho"] for h in hechos) + "." if hechos else ""
         raise ErrorAnalisis(
-            f"Hoy solo hay {len(en)} notas en inglés y {len(es)} en español sobre «{tema}». "
-            f"Se necesitan {m.MIN_NOTAS} en total y {m.MIN_POR_IDIOMA} por idioma. Prueba un tema más amplio.")
-    elegidas = en + es
+            f"Hoy solo hay {len(elegidas)} notas sobre «{tema}» que cubran el mismo hecho en ambos idiomas, y se "
+            f"necesitan {m.MIN_NOTAS}.{halladas} Prueba un tema más amplio o «todas las noticias».")
+    de_hecho = {i: h["hecho"] for h in hechos for i in h["notas"]}
     avisar(f"Analizando {len(elegidas)} notas una por una")
     with ThreadPoolExecutor(max_workers=4) as ex:
         fichas = list(ex.map(lambda n: codificar(cliente, tema, n), elegidas))
     # No se guarda ni se republica el texto completo, solo el enlace y el análisis.
-    resultado = [{k: n[k] for k in ("id", "medio", "idioma", "titulo", "url", "fecha")} | {"ficha": f}
+    resultado = [{k: n[k] for k in ("id", "medio", "idioma", "titulo", "url", "fecha")} | {"hecho": de_hecho[n["id"]], "ficha": f}
                  for n, f in zip(elegidas, fichas)]
     avisar("Comparando las narrativas")
     comp = _pedir(cliente, m.COMPARACION.format(
-        tema=tema, fichas=json.dumps(resultado, ensure_ascii=False, indent=1)), m.Comparacion).model_dump()
+        tema=tema, hechos=json.dumps(hechos, ensure_ascii=False, indent=1), fichas=json.dumps(resultado, ensure_ascii=False, indent=1)), m.Comparacion).model_dump()
     validos = {n["id"] for n in resultado}
     for d in comp["dimensiones"]:
         d["notas"] = [i for i in d["notas"] if i in validos]
-    return {"notas": resultado, "comparacion": comp}
+    return {"hechos": hechos, "notas": resultado, "comparacion": comp}
