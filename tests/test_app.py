@@ -37,7 +37,7 @@ def sitio(monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     monkeypatch.setattr(scraper, "PAUSA", 0)
     monkeypatch.setattr(scraper, "cargar_fuentes", lambda: [{
-        "medio": "X", "idioma": "es", "feeds": [f"http://127.0.0.1:{s.server_port}/feed"], "dominios": ["127.0.0.1"]}])
+        "medio": "X", "casa": "X", "idioma": "es", "feeds": [f"http://127.0.0.1:{s.server_port}/feed"], "dominios": ["127.0.0.1"]}])
     yield
     s.shutdown()
 
@@ -82,7 +82,7 @@ class ClienteFalso:
 
 
 def _notas(en, es):
-    return [dict(id=f"{l}{i}", medio="X", idioma=l, titulo="T", url="https://x", fecha="", texto="Dijo: hola mundo.")
+    return [dict(id=f"{l}{i}", medio="X", casa=l, idioma=l, titulo="T", url="https://x", fecha="", texto="Dijo: hola mundo.")
             for l, k in (("en", en), ("es", es)) for i in range(k)]
 
 
@@ -95,6 +95,19 @@ def test_analisis():
     assert [c["texto"] for c in r["notas"][0]["ficha"]["citas"]] == ["“hola  mundo”"]
     assert r["comparacion"]["dimensiones"][0]["notas"] == []
     assert "texto" not in r["notas"][0]
+
+
+def test_misma_casa_solo_completa():
+    notas = _notas(6, 6)
+    for n in notas:
+        if n["id"][2:] in "0234":  # estas parejas son de una sola casa
+            n["casa"] = "Z"
+    with pytest.raises(analisis.ErrorAnalisis, match="solo hay 8 notas"):
+        analisis.analizar("tema", [n for n in notas if n["id"][2:] != "0"], cliente=ClienteFalso())
+    notas += [n | {"id": n["id"][:2] + k, "casa": n["idioma"]} for n in _notas(1, 1) for k in "678"]
+    r = analisis.analizar("tema", notas, cliente=ClienteFalso())
+    # 5, 6, 7 y 8 son de casas distintas (8 notas): basta una pareja de la misma casa
+    assert len(r["hechos"]) == 5 and [h["misma_casa"] for h in r["hechos"]] == [False] * 4 + [True]
 
 
 def test_pocas_notas():

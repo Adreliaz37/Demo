@@ -3,7 +3,7 @@
 Recolecta noticias en inglés y en español y compara cómo narran el mismo tema.
 
 1. **Recolección** (`app/scraper.py`): lee el RSS de cada medio en `fuentes.csv` y extrae el texto. Si un medio no ofrece RSS, acepta su mapa de noticias o una página de sección. Respeta `robots.txt`. Son las notas recientes, no el archivo histórico.
-2. **Mismo hecho**: solo entran sucesos concretos publicados en inglés y en español. Claude los propone y luego los confirma leyendo los textos completos; también marca si una nota es traducción de la otra. Mínimo 10 notas en total; si no las hay, avisa en lugar de rellenar.
+2. **Mismo hecho**: solo entran sucesos concretos publicados en inglés y en español. Claude los propone y luego los confirma leyendo los textos completos; también marca si una nota es traducción de la otra. Entran primero los hechos cubiertos por casas editoriales distintas; los de una misma casa (Sun-Times y La Voz, BBC News y BBC Mundo) solo completan el mínimo. Mínimo 10 notas en total; si no las hay, avisa en lugar de rellenar.
 3. **Fichas**: Claude analiza cada nota (encuadre, tono, protagonistas, voces, palabras, omisiones). Se descartan las citas que no aparecen literalmente en el texto.
 4. **Comparación** hecho por hecho y luego entre los dos idiomas, con enlaces a las notas que sustentan cada punto.
 

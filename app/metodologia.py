@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 # Regla central: solo entran notas de hechos cubiertos en inglés Y en español.
 MIN_NOTAS = 10  # total mínimo para comparar
 MAX_HECHOS = 10
+MAX_CANDIDATOS = 20
 MAX_POR_LADO = 2  # notas por idioma en cada hecho
 
 BASE = """Eres analista de medios bilingüe, especialista en análisis de encuadre (framing).
@@ -23,7 +24,9 @@ Un hecho es un suceso concreto: la misma decisión, el mismo caso, el mismo inci
 Compartir tema no basta: dos notas sobre deportaciones de personas distintas NO son el mismo hecho.
 Si el tema es «todas las noticias», vale cualquier asunto. Si no, el hecho debe tratar ese tema.
 Devuelve hasta {maximo} hechos, primero los más claros, con hasta {lado} notas por idioma en cada uno.
-Prefiere medios distintos sobre el mismo hecho. No repitas notas. Si hay pocos hechos, devuelve pocos.
+Cada nota indica su casa editorial. Busca primero hechos cubiertos por casas DISTINTAS en cada idioma: son
+los que muestran narrativas propias. Deja al final los que solo cubre una misma casa, porque suelen ser
+traducciones. Si un hecho tiene notas de varias casas, elige las de casas distintas. No repitas notas. Si hay pocos hechos, devuelve pocos.
 
 {lista}"""
 

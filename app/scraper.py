@@ -26,6 +26,7 @@ MAX_BYTES = 5_000_000
 class Nota:
     id: str
     medio: str
+    casa: str  # empresa editora: Sun-Times y La Voz comparten notas
     idioma: str
     titulo: str
     url: str
@@ -36,7 +37,7 @@ class Nota:
 def cargar_fuentes() -> list[dict]:
     """Una fila por medio; feeds y dominios separados por espacios."""
     with FUENTES.open(encoding="utf-8-sig", newline="") as f:
-        return [{"medio": x["medio"], "idioma": x["idioma"],
+        return [{"medio": x["medio"], "casa": x["casa"], "idioma": x["idioma"],
                  "feeds": x["feeds"].split(), "dominios": x["dominios"].split()} for x in csv.DictReader(f)]
 
 
@@ -188,7 +189,7 @@ def _raspar_fuente(fuente: dict, maximo: int) -> tuple[list[Nota], dict]:
                 continue
             if detectar_idioma(texto) != fuente["idioma"]:  # p. ej. notas de La Voz en el feed general
                 continue
-            notas.append(Nota("", fuente["medio"], fuente["idioma"],
+            notas.append(Nota("", fuente["medio"], fuente["casa"], fuente["idioma"],
                               entrada.get("title", "").strip(), url,
                               entrada.get("published", ""), texto))
     informe["extraidas"] = len(notas)

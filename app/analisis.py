@@ -55,17 +55,19 @@ def cita_literal(cita: str, texto: str) -> bool:
 def emparejar(cliente, tema: str, notas: list[dict]) -> list[dict]:
     """Hechos candidatos con notas en los dos idiomas."""
     por_id = {n["id"]: n for n in notas}
-    lista = "\n\n".join(f"[{n['id']}] {n['medio']} | {n['fecha']} | {n['titulo']}\n{n['texto'][:400]}" for n in notas)
-    r = _pedir(cliente, m.EMPAREJAR.format(tema=tema, maximo=m.MAX_HECHOS, lado=m.MAX_POR_LADO, lista=lista), m.Emparejamiento)
+    lista = "\n\n".join(f"[{n['id']}] {n['medio']} (casa: {n['casa']}) | {n['fecha']} | {n['titulo']}\n{n['texto'][:400]}" for n in notas)
+    r = _pedir(cliente, m.EMPAREJAR.format(tema=tema, maximo=m.MAX_CANDIDATOS, lado=m.MAX_POR_LADO, lista=lista), m.Emparejamiento)
     usados, hechos = set(), []
-    for c in r.hechos[:m.MAX_HECHOS]:
+    for c in r.hechos[:m.MAX_CANDIDATOS]:
         lados = {}
         for idioma, ids in (("en", c.en), ("es", c.es)):
             lados[idioma] = [i for i in dict.fromkeys(ids)
                              if i in por_id and por_id[i]["idioma"] == idioma and i not in usados][:m.MAX_POR_LADO]
         if lados["en"] and lados["es"]:
             usados.update(lados["en"] + lados["es"])
-            hechos.append({"hecho": c.hecho, "notas": [por_id[i] for i in lados["en"] + lados["es"]]})
+            casas = [{por_id[i]["casa"] for i in lado} for lado in lados.values()]
+            hechos.append({"hecho": c.hecho, "misma_casa": len(casas[0] | casas[1]) == 1,
+                           "notas": [por_id[i] for i in lados["en"] + lados["es"]]})
     return hechos
 
 
@@ -76,7 +78,7 @@ def confirmar(cliente, candidato: dict) -> dict | None:
     h = _pedir(cliente, m.HECHO.format(notas=textos), m.Hecho).model_dump()
     if not h.pop("mismo_hecho"):
         return None
-    return h | {"notas": [n["id"] for n in candidato["notas"]]}
+    return h | {"misma_casa": candidato["misma_casa"], "notas": [n["id"] for n in candidato["notas"]]}
 
 
 def codificar(cliente, tema: str, nota: dict) -> dict:
@@ -93,8 +95,15 @@ def analizar(tema: str, notas: list[dict], avisar=lambda _: None, cliente=None) 
     avisar(f"Buscando hechos cubiertos en ambos idiomas entre {len(notas)} notas")
     candidatos = emparejar(cliente, tema, notas)
     avisar(f"Confirmando {len(candidatos)} hechos con los textos completos")
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        hechos = [h for h in ex.map(lambda c: confirmar(cliente, c), candidatos) if h]
+    hechos = []
+    # Primero casas distintas; una misma casa en los dos idiomas solo entra si faltan notas para el mínimo.
+    for misma_casa in (False, True):
+        grupo = [c for c in candidatos if c["misma_casa"] == misma_casa]
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            nuevos = [h for h in ex.map(lambda c: confirmar(cliente, c), grupo[:m.MAX_HECHOS]) if h]
+        for h in nuevos:
+            if not misma_casa or sum(len(x["notas"]) for x in hechos) < m.MIN_NOTAS:
+                hechos.append(h)
     por_id = {n["id"]: n for n in notas}
     elegidas = [por_id[i] for h in hechos for i in h["notas"]]
     elegidas.sort(key=lambda n: n["idioma"])
