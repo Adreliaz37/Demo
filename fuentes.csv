@@ -1,7 +1,10 @@
 medio,idioma,feeds,dominios
-Block Club Chicago,en,https://blockclubchicago.org/feed/ https://blockclubchicago.org/feed/?paged=2 https://blockclubchicago.org/feed/?paged=3,blockclubchicago.org
-Chicago Sun-Times,en,https://chicago.suntimes.com/rss/index.xml,chicago.suntimes.com
+Block Club Chicago,en,https://blockclubchicago.org/feed/ https://blockclubchicago.org/tag/immigration/feed/ https://blockclubchicago.org/feed/?paged=2 https://blockclubchicago.org/feed/?paged=3,blockclubchicago.org
+Chicago Sun-Times,en,https://chicago.suntimes.com/rss/index.xml https://chicago.suntimes.com/rss/immigration/index.xml,chicago.suntimes.com
+WTTW News,en,https://news.wttw.com/feed https://news.wttw.com/tags/immigration https://news.wttw.com/tags/immigration?page=1 https://news.wttw.com/politics,news.wttw.com
 BBC News,en,https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml https://feeds.bbci.co.uk/news/world/latin_america/rss.xml,bbc.com bbc.co.uk
 La Raza,es,https://laraza.com/feed/,laraza.com
 La Voz Chicago (Sun-Times),es,https://chicago.suntimes.com/rss/la-voz/index.xml,chicago.suntimes.com
+Telemundo Chicago,es,https://www.telemundochicago.com/noticias/feed/ https://www.telemundochicago.com/noticias/inmigracion/feed/,telemundochicago.com
+Univision,es,https://www.univision.com/feed-sitemap/google-news/noticias https://www.univision.com/feed-sitemap/google-news/local-chicago,univision.com
 BBC Mundo,es,https://feeds.bbci.co.uk/mundo/rss.xml,bbc.com bbc.co.uk

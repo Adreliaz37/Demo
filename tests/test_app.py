@@ -174,3 +174,14 @@ def test_publicados_validos(web):
     for x in web.get("/api/analisis").json():
         assert web.get(f"/api/analisis/{x['id']}/csv").status_code == 200
     assert main._sin_ids("a (en1, es2) b (es3 y en4).") == "a b."
+
+
+def test_mapa_y_pagina():
+    from app import scraper
+    mapa = b"""<urlset><url><loc>https://a.com/x</loc><news:news><news:publication_date>2026-12-22T17:23:10-05:00</news:publication_date>
+    <news:title>Uno &amp; dos</news:title></news:news></url></urlset>"""
+    n = scraper._leer(mapa, "https://a.com/mapa")[0]
+    assert (n.link, n.title, n.published_parsed.tm_hour) == ("https://a.com/x", "Uno & dos", 22)
+    pagina = b"""<!DOCTYPE html><a href="/2026/12/22/nota?x=1"><b>Un titular con largo suficiente</b></a>
+    <a href="/2026/12/22/nota">Un titular con largo suficiente</a><a href="/acerca">Acerca de nosotros y del equipo</a>"""
+    assert [x.link for x in scraper._leer(pagina, "https://a.com/tema")] == ["https://a.com/2026/12/22/nota"]

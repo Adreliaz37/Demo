@@ -1,10 +1,12 @@
 """Recolección: lee los RSS de cada medio y extrae el texto de cada nota."""
 import csv
+import html as entidades
 import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
+from itertools import zip_longest
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
@@ -95,19 +97,58 @@ class Robots:
         return self.cache[base].can_fetch(AGENTE, url)
 
 
+def _leer_mapa(xml: bytes) -> list:
+    """Notas de un mapa de noticias (sitemap de Google News), para medios sin RSS."""
+    def campo(bloque, etiqueta):
+        m = re.search(rf"<{etiqueta}>\s*(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?\s*</{etiqueta}>", bloque, re.S)
+        return entidades.unescape(m.group(1)) if m else ""
+
+    notas = []
+    for bloque in re.findall(r"<url>.*?</url>", xml.decode("utf-8", "replace"), re.S):
+        fecha = campo(bloque, "news:publication_date")
+        notas.append(feedparser.FeedParserDict(
+            link=campo(bloque, "loc"), title=campo(bloque, "news:title"), published=fecha,
+            published_parsed=feedparser.datetimes._parse_date(fecha) if fecha else None))
+    return notas
+
+
+def _leer_pagina(contenido: bytes, base: str) -> list:
+    """Notas enlazadas en una página de sección: enlaces con fecha en la ruta (/2026/12/22/...)."""
+    notas = {}
+    for href, dentro in re.findall(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', contenido.decode("utf-8", "replace"), re.S):
+        url = _limpiar_url(urljoin(base, entidades.unescape(href)))
+        titulo = " ".join(entidades.unescape(re.sub(r"<[^>]+>", " ", dentro)).split())
+        fecha = re.search(r"/(20\d\d)/(\d\d)/(\d\d)/", url)
+        if fecha and len(titulo) > 20:
+            f = "-".join(fecha.groups())
+            notas.setdefault(url, feedparser.FeedParserDict(
+                link=url, title=titulo, published=f, published_parsed=feedparser.datetimes._parse_date(f)))
+    return list(notas.values())
+
+
+def _leer(contenido: bytes, url: str) -> list:
+    inicio = contenido[:1000].lower()
+    if b"<urlset" in inicio:
+        return _leer_mapa(contenido)
+    if b"<!doctype html" in inicio:
+        return _leer_pagina(contenido, url)
+    return feedparser.parse(contenido).entries
+
+
 def _leer_feeds(cliente: httpx.Client, fuente: dict) -> tuple[list, list[str]]:
-    entradas, errores = [], []
+    grupos, errores = [], []
     for feed in fuente["feeds"]:
         try:
             # El RSS puede vivir en otro host (p. ej. feeds.bbci.co.uk).
             xml = _descargar(cliente, feed, fuente["dominios"] + [urlsplit(feed).hostname])
-            nuevas = feedparser.parse(xml).entries
+            nuevas = _leer(xml, feed)
             if not nuevas:
                 errores.append(f"{feed}: el feed no trae notas")
-            entradas += nuevas
+            grupos.append(nuevas)
         except (httpx.HTTPError, ValueError) as e:
             errores.append(f"{feed}: {e}")
-    return entradas, errores
+    # Por turnos: así ningún feed deja fuera a los demás cuando se llega al máximo.
+    return [x for turno in zip_longest(*grupos) for x in turno if x is not None], errores
 
 
 def _limpiar_url(url: str) -> str:
@@ -156,7 +197,7 @@ def _raspar_fuente(fuente: dict, maximo: int) -> tuple[list[Nota], dict]:
 
 def raspar(maximo_por_medio: int = 30) -> tuple[list[dict], list[dict]]:
     """Devuelve (notas, informe por medio). Los medios se leen en paralelo."""
-    with ThreadPoolExecutor(max_workers=3) as ex:
+    with ThreadPoolExecutor(max_workers=4) as ex:
         resultados = list(ex.map(lambda f: _raspar_fuente(f, maximo_por_medio), cargar_fuentes()))
     notas, vistas = [], set()
     for grupo, _ in resultados:
