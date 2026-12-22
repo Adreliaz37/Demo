@@ -1,8 +1,8 @@
 [
-  {"medio": "Block Club Chicago", "idioma": "en", "feeds": ["https://blockclubchicago.org/feed/"], "dominios": ["blockclubchicago.org"]},
+  {"medio": "Block Club Chicago", "idioma": "en", "feeds": ["https://blockclubchicago.org/feed/", "https://blockclubchicago.org/feed/?paged=2", "https://blockclubchicago.org/feed/?paged=3"], "dominios": ["blockclubchicago.org"]},
   {"medio": "Chicago Sun-Times", "idioma": "en", "feeds": ["https://chicago.suntimes.com/rss/index.xml"], "dominios": ["chicago.suntimes.com"]},
   {"medio": "BBC News", "idioma": "en", "feeds": ["https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", "https://feeds.bbci.co.uk/news/world/latin_america/rss.xml"], "dominios": ["bbc.com", "bbc.co.uk"]},
   {"medio": "La Raza", "idioma": "es", "feeds": ["https://laraza.com/feed/"], "dominios": ["laraza.com"]},
-  {"medio": "La Voz Chicago (Sun-Times)", "idioma": "es", "feeds": ["https://chicago.suntimes.com/la-voz/rss/index.xml"], "dominios": ["chicago.suntimes.com"]},
+  {"medio": "La Voz Chicago (Sun-Times)", "idioma": "es", "feeds": ["https://chicago.suntimes.com/rss/la-voz/index.xml"], "dominios": ["chicago.suntimes.com"]},
   {"medio": "BBC Mundo", "idioma": "es", "feeds": ["https://feeds.bbci.co.uk/mundo/rss.xml"], "dominios": ["bbc.com", "bbc.co.uk"]}
 ]

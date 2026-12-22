@@ -49,14 +49,18 @@ def _trabajo(tema: str):
         candado.release()
 
 
-@app.post("/api/analizar", status_code=202)
-def iniciar(p: Peticion, x_clave: str = Header(default="")):
+def verificar_clave(x_clave: str):
     # Cada análisis gasta saldo de Anthropic: sin clave de acceso no se ejecuta.
     clave = os.environ.get("CLAVE_ACCESO", "")
     if not clave:
         raise HTTPException(503, "Falta configurar CLAVE_ACCESO en el servidor.")
     if not secrets.compare_digest(x_clave.encode(), clave.encode()):
         raise HTTPException(401, "Clave de acceso incorrecta.")
+
+
+@app.post("/api/analizar", status_code=202)
+def iniciar(p: Peticion, x_clave: str = Header(default="")):
+    verificar_clave(x_clave)
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise HTTPException(503, "Falta configurar ANTHROPIC_API_KEY en el servidor.")
     if not candado.acquire(blocking=False):
@@ -64,6 +68,18 @@ def iniciar(p: Peticion, x_clave: str = Header(default="")):
     estado.update(activo=True, paso="Empezando", error="", ultimo="")
     threading.Thread(target=_trabajo, args=(p.tema.strip(),), daemon=True).start()
     return estado
+
+
+@app.post("/api/probar-fuentes")
+def probar_fuentes(x_clave: str = Header(default="")):
+    """Lee pocas notas por medio para saber qué fuentes responden. No usa Claude."""
+    verificar_clave(x_clave)
+    if not candado.acquire(blocking=False):
+        raise HTTPException(409, "Ya hay un análisis en curso.")
+    try:
+        return raspar(3)[1]
+    finally:
+        candado.release()
 
 
 @app.get("/api/estado")

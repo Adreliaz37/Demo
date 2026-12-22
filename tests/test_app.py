@@ -48,6 +48,11 @@ def test_scraper(sitio):
     assert any("dominio no permitido" in e for e in inf[0]["errores"])
 
 
+def test_idioma():
+    assert scraper.detectar_idioma("El alcalde de la ciudad dijo que los fondos llegan") == "es"
+    assert scraper.detectar_idioma("The mayor of the city said that funds in Los Angeles") == "en"
+
+
 def test_dominios():
     assert scraper.dominio_permitido("https://www.bbc.com/x", ["bbc.com"])
     assert not scraper.dominio_permitido("https://malbbc.com/x", ["bbc.com"])

@@ -1,5 +1,6 @@
 """Recolección: lee los RSS de cada medio y extrae el texto de cada nota."""
 import json
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
@@ -31,6 +32,14 @@ class Nota:
 
 def cargar_fuentes() -> list[dict]:
     return json.loads(FUENTES.read_text(encoding="utf-8"))
+
+
+def detectar_idioma(texto: str) -> str:
+    """Distingue inglés de español por sus palabras funcionales."""
+    palabras = re.findall(r"[a-záéíóúñ]+", texto.lower())
+    en = sum(p in {"the", "and", "of", "to", "in", "is", "for", "with", "was"} for p in palabras)
+    es = sum(p in {"el", "la", "de", "que", "los", "las", "en", "y", "del", "por"} for p in palabras)
+    return "es" if es > en else "en"
 
 
 def dominio_permitido(url: str, dominios: list[str]) -> bool:
@@ -67,7 +76,7 @@ class Robots:
     def permite(self, url: str) -> bool:
         p = urlsplit(url)
         base = f"{p.scheme}://{p.netloc}"
-        if base not in self.cache:
+        if base not in self.cache:  # si no se puede leer robots.txt, falla y la nota se omite
             rp = RobotFileParser()
             try:
                 rp.parse(_descargar(self.cliente, base + "/robots.txt", self.dominios)
@@ -77,9 +86,7 @@ class Robots:
                 if e.response.status_code < 500:
                     rp.allow_all = True
                 else:
-                    rp.disallow_all = True
-            except (httpx.HTTPError, ValueError):
-                rp.disallow_all = True
+                    raise
             self.cache[base] = rp
         return self.cache[base].can_fetch(AGENTE, url)
 
@@ -122,6 +129,8 @@ def _raspar_fuente(fuente: dict, maximo: int) -> tuple[list[Nota], dict]:
                 time.sleep(PAUSA)
             texto = trafilatura.extract(html, url=url, include_comments=False) or ""
             if len(texto) < MIN_CARACTERES:  # videos, galerías, muros de pago
+                continue
+            if detectar_idioma(texto) != fuente["idioma"]:  # p. ej. notas de La Voz en el feed general
                 continue
             notas.append(Nota("", fuente["medio"], fuente["idioma"],
                               entrada.get("title", "").strip(), url,
